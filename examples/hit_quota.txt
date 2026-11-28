@@ -1,0 +1,18 @@
+# Two accounts with separate logical / physical quotas.  Alice fills her
+# physical quota exactly, then the pair interleaves truncation, cloning and
+# ownership handovers of shared blocks.
+account alice logical=65536 physical=16384
+account bob   logical=49152 physical=12288
+policy lexicographic
+
+create   /a alice blocks=4        # alice fills her physical quota exactly
+clone    /a /b account=bob        # share-first: bob's logical grows, no space
+write    /b 1 lazy                # bob defers one copy (pending)
+handover /b 0 -> bob              # bob takes ownership of one shared block
+truncate /a blocks=2              # tail blocks 3,4 migrate to bob: bob hits quota
+flush    /b                       # deferred copy refused at the quota edge
+remove   /b                       # bob's own file goes away
+clone    /a /b account=bob        # recreate a sharer for bob
+handover /b 1 -> bob              # explicit ownership transfer now succeeds
+remove   /a                       # alice goes away; bob owns what remains
+truncate /b blocks=0              # bob frees the space he owns

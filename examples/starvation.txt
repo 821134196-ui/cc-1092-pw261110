@@ -1,0 +1,13 @@
+# A deletion that fails because the only surviving sharer cannot afford to
+# take ownership of the freed blocks.  The delete is rolled back whole.
+account alice logical=65536 physical=65536
+account bob   logical=65536 physical=4096
+policy lexicographic
+
+create /a alice blocks=4
+clone  /a /b account=bob
+remove /a        # bob would inherit 4 blocks; he has room for one: REFUSED
+truncate /a blocks=3   # releases one block to bob: now it fits
+remove /a        # the remaining three still do not fit; REFUSED
+truncate /b blocks=0   # bob drops his file, so /a's blocks have no heir
+remove /a        # now the blocks simply free

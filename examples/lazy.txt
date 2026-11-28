@@ -1,0 +1,17 @@
+# Share-first clone with deferred copy-on-write.  Two accounts share blocks,
+# a write is deferred, a tail block migrates to bob, and the deferred copy is
+# then refused at bob's quota edge -- after which deleting alice's file can no
+# longer move even more space onto bob, so that removal is refused too.
+account alice logical=65536 physical=16384
+account bob   logical=65536 physical=8192
+policy least_used
+
+create /a alice blocks=3
+clone  /a /b account=bob
+write  /b 0 lazy     # pending: no physical charge yet
+write  /b 1 lazy     # pending
+truncate /a blocks=2 # tail block released; bob inherits it
+flush  /b            # deferred copies would overflow bob: refused, all stay pending
+remove /a            # alice's blocks would also land on bob: refused
+truncate /b blocks=0 # bob drops his file (and its pending entries)
+remove /a            # now alice's blocks have no sharer left to inherit them
